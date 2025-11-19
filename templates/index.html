@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>RAG Assistant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .typing-dot { animation: bounce 1.4s infinite ease-in-out both; }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1); }
+    }
+    .glass {
+      backdrop-filter: blur(12px);
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+    .fade-in {
+      animation: fadein 0.4s ease-in-out;
+    }
+    @keyframes fadein {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+
+<body class="bg-gradient-to-br from-blue-50 to-gray-100 h-screen flex flex-col">
+
+  <header class="p-4 glass shadow-md flex items-center justify-between">
+    <h1 class="text-2xl font-bold text-blue-700 flex items-center gap-2">
+      🧠 RAG AI Assistant
+    </h1>
+  </header>
+
+  <div class="flex flex-1 overflow-hidden">
+
+    <!-- LEFT PANEL -->
+    <div class="w-1/3 p-4 glass rounded-lg shadow-xl m-4 flex flex-col">
+
+      <h2 class="text-xl font-semibold mb-3">📁 Upload Documents</h2>
+
+      <input type="file" id="fileInput" name="files" multiple class="hidden" />
+
+      <label
+        for="fileInput"
+        class="flex flex-col justify-center items-center h-40 border-2 border-dashed rounded-xl cursor-pointer text-gray-600 hover:border-blue-500 hover:text-blue-600 transition"
+      >
+        <p class="text-lg font-medium">Click to upload files</p>
+        <p class="text-xs">Supports PDF, DOCX, TXT, HTML</p>
+      </label>
+
+      <button id="uploadBtn"
+        class="mt-4 bg-blue-600 text-white py-2 rounded-xl hover:bg-blue-700 transition shadow">
+        Upload Selected Files
+      </button>
+
+      <p id="uploadMsg" class="text-center text-gray-600 mt-3"></p>
+
+      <hr class="my-4">
+
+      <h3 class="font-medium text-gray-700 mb-2">Files Selected:</h3>
+      <ul id="fileList" class="flex-1 overflow-y-auto text-sm space-y-1"></ul>
+
+      <hr class="my-4">
+
+      <h3 class="font-medium text-gray-700 mb-2">Uploaded Files:</h3>
+      <ul class="text-sm space-y-1">
+        {% for f in uploaded_files %}
+          <li>📌 {{ f }}</li>
+        {% else %}
+          <li class="text-gray-400">No files uploaded yet.</li>
+        {% endfor %}
+      </ul>
+
+      <!-- ❌ CHUNK COUNT REMOVED -->
+
+    </div>
+
+    <!-- RIGHT CHAT PANEL -->
+    <div class="flex-1 m-4 glass rounded-xl shadow-xl p-4 flex flex-col">
+
+      <div id="chatBox" class="flex-1 overflow-y-auto space-y-4 p-2">
+        <div class="text-gray-400 text-center mt-10">
+          Upload documents and start chatting 👇
+        </div>
+      </div>
+
+      <div id="typingIndicator" class="hidden mb-3 text-left">
+        <div class="flex items-center space-x-2 bg-gray-200 px-3 py-2 rounded-xl w-16">
+          <div class="typing-dot w-2 h-2 bg-gray-500 rounded-full"></div>
+          <div class="typing-dot w-2 h-2 bg-gray-500 rounded-full"></div>
+          <div class="typing-dot w-2 h-2 bg-gray-500 rounded-full"></div>
+        </div>
+      </div>
+
+      <div class="flex mt-3">
+        <input id="questionInput" type="text"
+          class="flex-grow border rounded-l-xl p-3"
+          placeholder="Ask a question..."
+        />
+        <button id="sendBtn"
+          class="bg-blue-600 text-white px-6 rounded-r-xl hover:bg-blue-700 transition">
+          Send
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const uploadBtn = document.getElementById("uploadBtn");
+    const fileInput = document.getElementById("fileInput");
+    const fileList = document.getElementById("fileList");
+    const uploadMsg = document.getElementById("uploadMsg");
+
+    const chatBox = document.getElementById("chatBox");
+    const sendBtn = document.getElementById("sendBtn");
+    const questionInput = document.getElementById("questionInput");
+    const typingIndicator = document.getElementById("typingIndicator");
+
+    // show selected files
+    fileInput.addEventListener("change", () => {
+      fileList.innerHTML = "";
+      for (let f of fileInput.files) {
+        let li = document.createElement("li");
+        li.textContent = "📄 " + f.name;
+        fileList.appendChild(li);
+      }
+    });
+
+    // upload files
+    uploadBtn.addEventListener("click", async () => {
+      if (!fileInput.files.length) {
+        uploadMsg.textContent = "⚠️ No files selected.";
+        return;
+      }
+
+      uploadMsg.textContent = "⏳ Uploading...";
+      uploadBtn.disabled = true;
+
+      const formData = new FormData();
+      for (let f of fileInput.files) formData.append("files", f);
+
+      try {
+        await fetch("/upload_web", { method: "POST", body: formData });
+
+        uploadMsg.textContent = `✅ Uploaded ${fileInput.files.length} file(s)!`;
+        uploadBtn.disabled = false;
+
+        // allow reupload same files
+        fileInput.value = "";
+
+        // reload page so uploaded files list updates
+        setTimeout(() => window.location.reload(), 400);
+
+      } catch (e) {
+        uploadMsg.textContent = "❌ Upload failed!";
+        uploadBtn.disabled = false;
+      }
+    });
+
+    // chat send
+    sendBtn.onclick = async () => {
+      const question = questionInput.value.trim();
+      if (!question) return;
+
+      chatBox.innerHTML += `
+        <div class='text-right fade-in'>
+          <span class='inline-block bg-blue-100 text-blue-800 px-4 py-2 rounded-xl'>
+            ${question}
+          </span>
+        </div>`;
+
+      chatBox.scrollTop = chatBox.scrollHeight;
+      typingIndicator.classList.remove("hidden");
+      questionInput.value = "";
+
+      const res = await fetch("/ask", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ question }),
+      });
+
+      const data = await res.json();
+      typingIndicator.classList.add("hidden");
+
+      chatBox.innerHTML += `
+        <div class='text-left fade-in'>
+          <span class='inline-block bg-gray-200 text-gray-800 px-4 py-2 rounded-xl'>
+            ${data.answer}
+          </span>
+        </div>`;
+      chatBox.scrollTop = chatBox.scrollHeight;
+    };
+  </script>
+
+</body>
+</html>

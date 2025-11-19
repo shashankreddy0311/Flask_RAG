@@ -1,0 +1,13 @@
+Flask
+langchain
+langchain-core
+langchain-community
+langchain-openai
+langchain-text-splitters
+openai
+faiss-cpu
+python-docx
+beautifulsoup4
+Werkzeug
+unstructured
+tiktoken
